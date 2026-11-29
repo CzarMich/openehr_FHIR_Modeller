@@ -146,3 +146,7 @@ Read-only database snapshots and explicitly reviewed append-only streams feed th
 ## Durable channel execution (REQ-F46)
 
 [ADR-0033](decisions/0033-durable-clinical-integration.md) defines retained intake receipts, exact Kafka offsets, private snapshots, FIFO/dependency-aware/concurrent execution, bounded memory, mapping-result checkpoints and destination write fences. [Integration operations](INTEGRATION_ENGINE.md) is the operator workflow; [Architecture](ARCHITECTURE.md) shows the current component boundary. Source read approval, exact-model/mapping confirmation and destination delivery authorisation remain separate.
+
+## External managed delivery
+
+The Node transport/session boundary exposes a dedicated versioned managed intake API, separate from MCP and browser/human APIs. A fresh human administrator/approver delegates submit/receipt access to an exact delivery-channel revision through protected UI controls. Only credential hashes are stored. Raw source bytes and durable receipts stay in private operational storage; the deterministic C# worker retains clinical interpretation, confirmation checks, validation and FHIR/openEHR delivery. The channel inbox owns retries and recovery, including destination write fences. The external orchestrator does not independently post mapped output. See [the managed delivery contract and operations guide](MANAGED_DELIVERY.md) and [ADR-0034](decisions/0034-external-managed-delivery.md).

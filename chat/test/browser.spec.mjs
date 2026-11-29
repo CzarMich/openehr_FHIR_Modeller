@@ -3329,3 +3329,74 @@ test("Integration uses the shared account area and fresh CSRF sign-out", async (
     expect(token).toBe("shared-frame-csrf");
     expect(browserErrors).toEqual([]);
 });
+
+test("managed delivery delegates only after review and exposes a clearable one-time credential", async ({ page }) => {
+    const channelId = "c".repeat(64),
+        sourceId = "d".repeat(64);
+    let commits = 0,
+        sources = 0,
+        revoked = 0;
+    const secret = "mng_" + "e".repeat(64) + "." + "f".repeat(64);
+    await page.route("**/chat/api/session", (route) =>
+        route.fulfill({ json: { authenticated: true, csrf: "synthetic", integrationReady: true } }),
+    );
+    await page.route("**/chat/api/integration/**", async (route) => {
+        const url = new URL(route.request().url()),
+            target = url.searchParams.get("target");
+        let result = { items: [] };
+        if (target === "/api/v1/integration/projects")
+            result = { items: [{ id: "lab", name: "Synthetic laboratory", fhirVersion: "4.0.1" }] };
+        else if (url.pathname.endsWith("/connections"))
+            result = {
+                sources: sources ? [{ id: sourceId, displayName: "NiFi source", format: "json", managed: true }] : [],
+                destinations: [],
+                clinicalDatabasePolicy: "READ ONLY",
+            };
+        else if (url.pathname.endsWith("/channels"))
+            result = { items: [{ id: channelId, name: "Synthetic delivery", mode: "deliver", status: "RUNNING" }] };
+        else if (url.pathname.endsWith("/managed/source")) {
+            sources++;
+            result = { id: sourceId, managed: true };
+        } else if (url.pathname.endsWith("/managed/preview")) {
+            expect(route.request().postDataJSON()).toEqual({ channelId, expiresDays: 30 });
+            result = {
+                confirmation: "synthetic-managed-ticket",
+                summary: { channelId, revision: 1, destinationId: "synthetic-fhir", expiresDays: 30 },
+            };
+        } else if (url.pathname.endsWith("/managed/commit")) {
+            expect(route.request().postDataJSON().confirmation).toBe("synthetic-managed-ticket");
+            commits++;
+            result = { token: secret, channelId, credentialsShownOnce: true };
+        } else if (url.pathname.endsWith("/managed/revoke")) {
+            revoked++;
+            result = { revoked: true };
+        }
+        await route.fulfill({ json: result });
+    });
+    await page.goto("/chat/integration/#run-step");
+    await page.getByRole("tab", { name: "Run & channels", exact: true }).click();
+    await page.locator("#managed-access > summary").click();
+    await page.locator("#managed-source-name").fill("NiFi source");
+    await page.locator("#managed-source-create").click();
+    await expect(page.locator("#notice")).toContainText("Managed API source created");
+    expect(sources).toBe(1);
+    await page.locator("#managed-preview").click();
+    await expect(page.locator("#confirmation")).toBeVisible();
+    expect(commits).toBe(0);
+    await page.locator("#dismiss").click();
+    expect(commits).toBe(0);
+    await page.locator("#managed-preview").click();
+    await page.locator("#commit").click();
+    await expect(page.locator("#managed-credential")).toContainText(secret);
+    expect(commits).toBe(1);
+    expect(
+        await page.evaluate((value) => JSON.stringify({ ...localStorage, ...sessionStorage }).includes(value), secret),
+    ).toBe(false);
+    await page.locator("#managed-clear").click();
+    await expect(page.locator("#managed-credential")).toBeEmpty();
+    await page.locator("#managed-revoke").click();
+    expect(revoked).toBe(1);
+    await expect(page.locator("#notice")).toContainText("Accepted work continues");
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

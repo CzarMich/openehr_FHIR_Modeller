@@ -1174,6 +1174,30 @@
       "adr": [
         "0033"
       ]
+    },
+    {
+      "id": "REQ-F47",
+      "title": "External orchestrator managed delivery",
+      "canonical": "docs/requirements.md",
+      "status": "draft",
+      "implementation": "landed",
+      "packages": [
+        "chat/src/managed-delivery.mjs",
+        "chat/src/server.mjs",
+        "chat/src/processing.mjs",
+        "public/chat/integration.js",
+        "examples/nifi/create-managed-flow.py",
+        "examples/managed-delivery.openapi.json"
+      ],
+      "tests": [
+        "chat/test/managed-delivery.test.mjs",
+        "chat/test/browser.spec.mjs",
+        "dotnet/tests/nifi-managed-fixture.py"
+      ],
+      "adr": [
+        "0034"
+      ],
+      "verification": "Synthetic HTTP/inbox and actual pinned NiFi transport acceptance; existing packaged C# clinical delivery gates retained. External installation and hospital acceptance remain separate."
     }
   ]
 }

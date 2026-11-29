@@ -150,7 +150,8 @@ export class ProcessingWorkspace {
                     projects: [item.projectId],
                     owners: [owner],
                     displayName: item.displayName,
-                    uploaded: true,
+                    uploaded: !item.managed,
+                    managed: !!item.managed,
                 });
             }
         if (this.kafka) sources.push(...this.kafka.connections(owner, project));
@@ -246,6 +247,7 @@ export class ProcessingWorkspace {
                 displayName: s.displayName || s.id,
                 projects: s.projects,
                 uploaded: !!s.uploaded,
+                managed: !!s.managed,
                 identityDomain: s.identityDomain || null,
                 trustPatientRegistration: !!s.trustPatientRegistration,
                 captureMode: s.kafka
@@ -278,6 +280,7 @@ export class ProcessingWorkspace {
         );
     }
     matches(source, name) {
+        if (source.managed && !/^[a-f0-9]{64}\.[A-Za-z0-9-]+$/.test(name)) return false;
         return source.uploaded
             ? name === "source.bin"
             : name.toLowerCase().endsWith(
@@ -1376,6 +1379,7 @@ export class ProcessingWorkspace {
                 try {
                     const source = this.source(channel.owner, channel.projectId, channel.sourceId);
                     this.dispatch(channel);
+                    if (source.managed) continue;
                     if (channel.nextPoll > this.clock()) continue;
                     channel.nextPoll = this.clock() + channel.pollSeconds * 1000;
                     const scope = channel.owner + ":" + channel.id,

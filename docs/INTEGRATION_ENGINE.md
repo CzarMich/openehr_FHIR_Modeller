@@ -1,5 +1,7 @@
 # Clinical integration: configuration and operation
 
+For NiFi or another external orchestrator, see [managed delivery](MANAGED_DELIVERY.md). The external system submits source bytes and polls durable receipts; this platform owns clinical mapping, validation and destination delivery through the same channel engine. Do not configure both systems to post the same output.
+
 openEHR Modeller executes confirmed, deterministic clinical mappings on private data. Use it to capture records from reviewed databases/APIs or Kafka topics, process files, validate outputs, and deliver to authorised FHIR or openEHR HTTP destinations. Assign a mapping to a channel for continuous polling. Record processing does not call a language model.
 
 The application/domain and private workers use C#/.NET 10. The Node browser backend owns sessions, channel scheduling and private intake. Specialised openEHR/FHIR engines validate clinical outputs. This guide describes implemented behaviour; successful hosted image acceptance and promotion are required before a source revision is available in an environment. Synthetic acceptance does not qualify a hospital interface, establish clinical correctness or demonstrate throughput parity with NiFi, Cloverleaf or another integration engine.

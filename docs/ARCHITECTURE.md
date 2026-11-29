@@ -36,6 +36,9 @@ flowchart TB
     Kafka[Reviewed Kafka topic] -->|TLS read committed, exact offsets| Intake[Private .NET Kafka consumer]
     Intake -->|Durable records before broker acknowledgment| Inbox[Private snapshots and durable channel inbox]
     Files --> Inbox
+    Orchestrator[NiFi or external orchestrator] -->|Channel-scoped credential, source bytes and stable event key| Managed[Managed delivery REST intake]
+    Managed -->|Durable snapshot and input receipt| Inbox
+    Orchestrator -->|Poll allowlisted outcome receipt| Managed
     Inbox -->|FIFO, dependency-aware or bounded concurrency| Runtime
     Runtime -->|Persist intent and receipts| Fence[Durable destination write reservations]
     Runtime -->|Separately authorised HTTPS APIs| Destination[Registered FHIR server or openEHR CDR]
@@ -149,3 +152,7 @@ Internal target reservations serialize openEHR writes across platform profiles s
 ## Common browser frame
 
 `public/chat/app-shell.js` owns the common Modelling/Integration title bar, menu row, navigation/content/context pane structure and session presentation. `app-shell.css` defines shared geometry and `design-system.css` owns typography/control tokens and the locally served licensed Inter font. The existing workspace modules retain their DOM controls, URLs and authenticated application APIs. Browser acceptance compares actual frame coordinates, loaded fonts, field typography and responsive overflow between both modes.
+
+## External managed delivery
+
+The Node transport/session boundary exposes a dedicated versioned managed intake API, separate from MCP and browser/human APIs. A fresh human administrator/approver delegates submit/receipt access to an exact delivery-channel revision through protected UI controls. Only credential hashes are stored. Raw source bytes and durable receipts stay in private operational storage; the deterministic C# worker retains clinical interpretation, confirmation checks, validation and FHIR/openEHR delivery. The channel inbox owns retries and recovery, including destination write fences. The external orchestrator does not independently post mapped output. See [the managed delivery contract and operations guide](MANAGED_DELIVERY.md) and [ADR-0034](decisions/0034-external-managed-delivery.md).

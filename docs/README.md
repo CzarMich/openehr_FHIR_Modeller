@@ -56,6 +56,7 @@ counts and deployment observations apply to the revisions recorded there. Use th
 
 External IG/package URLs, StructureDefinition and ValueSet imports, connected definition searches and extensible release capabilities: [FHIR external sources](FHIR_EXTERNAL_SOURCES.md). The browser User guide includes the same workflow.
 
+- [NiFi and external orchestration: managed delivery](MANAGED_DELIVERY.md): UI setup, channel-scoped credentials, durable intake, polling, outcomes, retries and a reference flow.
 - [C# integration engine](INTEGRATION_ENGINE.md): private file jobs, confirmed mapping assignments, channels, FHIR delivery and operator limits.
 
 - [Vendor source setup, private extraction and installation acceptance](VENDOR_INTEGRATIONS.md)

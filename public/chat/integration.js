@@ -234,6 +234,12 @@ async function jobs() {
         (item) => item.id,
         (item) => item.id.slice(0, 12) + " · " + item.status,
     );
+    options(
+        $("managed-channel"),
+        channels.items.filter((item) => item.mode === "deliver"),
+        (item) => item.id,
+        (item) => item.name + " · " + item.status,
+    );
     $("jobs").replaceChildren();
     for (const job of jobs.items) {
         const row = document.createElement("div"),
@@ -300,7 +306,10 @@ async function jobs() {
     }
 }
 $("refresh").onclick = () => run(refresh);
-$("project").onchange = () => run(load);
+$("project").onchange = () => {
+    $("managed-credential").textContent = "";
+    return run(load);
+};
 $("create-project").onclick = () =>
     run(async () => {
         await models("projects", {
@@ -435,9 +444,10 @@ $("commit").onclick = () =>
         const value = pending;
         pending = null;
         $("confirmation").hidden = true;
-        await api(value.kind + (value.kind.startsWith("vendor-sources/") ? "-commit" : "/commit"), {
+        const committed = await api(value.kind + (value.kind.startsWith("vendor-sources/") ? "-commit" : "/commit"), {
             confirmation: value.token,
         });
+        if (value.kind === "managed") $("managed-credential").textContent = pretty(committed);
         if (value.kind.startsWith("vendor-sources/")) {
             await vendorList();
             await load();
@@ -1370,3 +1380,40 @@ $("mapping-prompt-open").onclick = () => {
         $("mapping-prompt-status").textContent = error.message;
     }
 };
+
+$("managed-source-create").onclick = () =>
+    run(async () => {
+        const source = await api("managed/source", {
+            projectId: project(),
+            name: $("managed-source-name").value,
+            format: $("source-format").value,
+            identityDomain: $("source-domain").value,
+        });
+        await load();
+        $("source").value = source.id;
+        await files();
+        notice("Managed API source created. Assign it to exactly one reviewed delivery channel in Run & channels.");
+    });
+$("managed-preview").onclick = () =>
+    run(async () => {
+        $("managed-credential").textContent = "";
+        reviewOperation(
+            "managed",
+            await api("managed/preview", {
+                channelId: $("managed-channel").value,
+                expiresDays: Number($("managed-expiry").value),
+            }),
+        );
+    });
+$("managed-revoke").onclick = () =>
+    run(async () => {
+        await api("managed/revoke", { channelId: $("managed-channel").value });
+        $("managed-credential").textContent = "";
+        notice("Managed access revoked. Accepted work continues; pause the channel to stop processing.");
+    });
+$("managed-clear").onclick = () => {
+    $("managed-credential").textContent = "";
+};
+window.addEventListener("pagehide", () => {
+    $("managed-credential").textContent = "";
+});

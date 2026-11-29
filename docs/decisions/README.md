@@ -73,3 +73,5 @@ referenced from [requirements.md](../requirements.md),
 - [ADR-0032: Vendor sources and protected private capture](0032-vendor-source-adapters-and-private-capture.md)
 
 | [0033](0033-durable-clinical-integration.md) | Durable clinical integration | Accepted | REQ-F46 |
+
+| [0034](0034-external-managed-delivery.md) | External managed delivery | Accepted | REQ-F47 |

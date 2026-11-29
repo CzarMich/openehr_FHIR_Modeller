@@ -4,6 +4,7 @@ import { VendorSources } from "./vendor-sources.mjs";
 import { ChannelGroups } from "./channel-groups.mjs";
 import { createHash } from "node:crypto";
 import { IntegrationCore } from "./integration-core.mjs";
+import { ManagedDelivery } from "./managed-delivery.mjs";
 import { ProcessingWorkspace } from "./processing.mjs";
 import { ModellingClients } from "./modelling-clients.mjs";
 import { Readable } from "node:stream";
@@ -152,6 +153,9 @@ export function createApplication(
     const kafkaSources = new KafkaSources(config, integrationCore, processing);
     kafkaSources.canOperateOwner = vendorSources.canOperateOwner;
     processing.kafka = kafkaSources;
+    const managedDelivery = new ManagedDelivery(config, integrationCore, processing);
+    managedDelivery.canOperateOwner = vendorSources.canOperateOwner;
+    const managedUploads = new Set();
     const channelGroups = new ChannelGroups(config, processing);
     mcpFactory ||= (signal) => new ModellingClients(config, integrationCore, signal);
     provider.canUseGlobal = (identity) => identityCanUseGlobal(auth.identityStore, identity);
@@ -258,6 +262,53 @@ export function createApplication(
                         .pipe(res);
                 else res.end();
                 return;
+            }
+            if (path.startsWith("/chat/api/managed/")) {
+                if (!config.integrationEnabled)
+                    throw Object.assign(new Error("Integration is disabled."), { status: 503 });
+                if (
+                    req.headers.host !== new URL(config.origin).host ||
+                    (req.headers.origin && req.headers.origin !== config.origin)
+                )
+                    throw Object.assign(new Error("Invalid managed API origin."), { status: 403 });
+                const route = path.match(
+                    /^\/chat\/api\/managed\/v1\/channels\/([a-f0-9]{64})\/submissions(?:\/([a-f0-9]{64}))?$/,
+                );
+                if (!route || new URL(req.url, config.origin).search)
+                    throw Object.assign(new Error("Managed API operation not found."), { status: 404 });
+                const grant = managedDelivery.authenticate(req.headers.authorization, route[1]);
+                if (req.method === "GET" && route[2]) return json(res, 200, managedDelivery.receipt(grant, route[2]));
+                if (req.method !== "POST" || route[2])
+                    throw Object.assign(new Error("Method not allowed."), { status: 405 });
+                if (req.headers["content-type"] !== "application/octet-stream")
+                    throw Object.assign(new Error("Send the source bytes as application/octet-stream."), {
+                        status: 415,
+                    });
+                if (managedUploads.size >= 2 || managedUploads.has(grant.id))
+                    throw Object.assign(new Error("Intake is busy; retry the same request."), { status: 429 });
+                managedUploads.add(grant.id);
+                try {
+                    let length = 0;
+                    const chunks = [];
+                    for await (const chunk of req) {
+                        length += chunk.length;
+                        if (length > 16777216)
+                            throw Object.assign(new Error("Payload exceeds 16 MiB."), { status: 413 });
+                        chunks.push(chunk);
+                    }
+                    // A credential can be revoked or expire while the request body arrives.
+                    const current = managedDelivery.authenticate(req.headers.authorization, route[1]);
+                    const result = managedDelivery.submit(
+                        current,
+                        req.headers["idempotency-key"],
+                        Buffer.concat(chunks),
+                    );
+                    res.setHeader("Location", result.statusUrl);
+                    res.setHeader("Retry-After", "5");
+                    return json(res, result.replayed ? 200 : 202, result);
+                } finally {
+                    managedUploads.delete(grant.id);
+                }
             }
             if (req.method === "GET" && path === "/health")
                 return json(res, config.integrationEnabled && !integrationCore.ready ? 503 : 200, {
@@ -714,6 +765,23 @@ export function createApplication(
                     throw Object.assign(new Error("Integration mode is not configured."), { status: 503 });
                 const suffix = path.slice("/chat/api/integration/".length);
                 const url = new URL(req.url, config.origin);
+                if (
+                    req.method === "POST" &&
+                    ["managed/source", "managed/preview", "managed/commit", "managed/revoke"].includes(suffix)
+                ) {
+                    if (!config.allowWrites)
+                        throw Object.assign(new Error("Workspace changes are disabled."), { status: 403 });
+                    const input = await body(req, null, "Invalid managed access request.", 8192);
+                    const result =
+                        suffix === "managed/source"
+                            ? await managedDelivery.createSource(session, input)
+                            : suffix === "managed/preview"
+                              ? await managedDelivery.preview(session, input)
+                              : suffix === "managed/commit"
+                                ? await managedDelivery.commit(session, input.confirmation)
+                                : await managedDelivery.revoke(session, input);
+                    return json(res, 200, result);
+                }
                 if (suffix === "kafka-sources" && req.method === "GET")
                     return json(res, 200, await kafkaSources.list(session, url.searchParams.get("projectId")));
                 if (
@@ -1943,6 +2011,8 @@ export function createApplication(
             const status = [400, 401, 403, 404, 405, 409, 413, 415, 421, 422, 429, 502, 503].includes(error.status)
                 ? error.status
                 : 500;
+            if (path.startsWith("/chat/api/managed/") && [429, 503].includes(status))
+                res.setHeader("Retry-After", "15");
             json(res, status, {
                 error: error.login
                     ? error.login.locked
