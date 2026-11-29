@@ -812,7 +812,7 @@
                         >Mode
                         <select id="mode">
                             <option value="export">Validate and export</option>
-                            <option value="deliver">Validate and deliver FHIR</option>
+                            <option value="deliver">Validate and deliver to clinical destination</option>
                         </select></label
                     ><label
                         >Authorised clinical destination
@@ -887,6 +887,58 @@
                                 value="3"
                         /></label>
                         <button id="channel-preview">Review new channel assignment</button>
+                    </details>
+                    <details id="managed-access">
+                        <summary>NiFi and external orchestrators: managed delivery</summary>
+                        <p>
+                            <a
+                                href="https://github.com/CzarMich/openehr_FHIR_Modeller/blob/main/docs/MANAGED_DELIVERY.md"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                >Managed delivery setup, API and NiFi guide</a
+                            >
+                        </p>
+                        <p>
+                            Create a dedicated API source, assign it to a confirmed delivery channel above, then start
+                            the channel. The external system submits source bytes; this platform owns mapping,
+                            validation, dependencies and destination writes.
+                        </p>
+                        <p>
+                            Source format and identity domain use the selections in Private source. No clinical source
+                            database writes are permitted.
+                        </p>
+                        <label>API source name <input id="managed-source-name" maxlength="100" /></label>
+                        <button id="managed-source-create">Create managed API source</button>
+                        <label
+                            >Delivery channel
+                            <select id="managed-channel"></select
+                        ></label>
+                        <label
+                            >Credential lifetime
+                            <select id="managed-expiry">
+                                <option value="7">7 days</option>
+                                <option value="30" selected>30 days</option>
+                                <option value="90">90 days</option>
+                            </select></label
+                        >
+                        <button id="managed-preview">Review managed access / rotate credential</button>
+                        <button id="managed-revoke">Revoke managed access</button>
+                        <p>
+                            Confirmation replaces any previous credential for this channel. Revocation prevents new
+                            submissions and receipt access; accepted work continues until paused in Jobs &amp;
+                            monitoring. A channel assignment change requires a renewed credential.
+                        </p>
+                        <pre
+                            id="managed-credential"
+                            tabindex="0"
+                            aria-label="One-time managed delivery credential"
+                        ></pre>
+                        <button id="managed-clear">Clear displayed credential</button>
+                        <p>
+                            Save the credential in NiFi's sensitive parameter storage. Never paste it or patient records
+                            into chat. Use the documented stable Idempotency-Key and poll the returned status URL; HTTP
+                            202 is not destination delivery confirmation.
+                        </p>
                     </details>
                     <div id="confirmation" hidden>
                         <h3>Review this operation</h3>

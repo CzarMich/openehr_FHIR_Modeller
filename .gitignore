@@ -71,3 +71,6 @@ chat/playwright-report/
 # .NET migration build output
 /dotnet/**/bin/
 /dotnet/**/obj/
+
+# Python verification/example caches
+__pycache__/

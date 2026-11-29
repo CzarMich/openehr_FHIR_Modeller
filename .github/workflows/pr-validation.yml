@@ -59,6 +59,20 @@ jobs:
   modelling-runtime:
     uses: ./.github/workflows/dotnet-migration.yml
 
+  managed-nifi-functional:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.1'
+          cache: npm
+          cache-dependency-path: chat/package-lock.json
+      - run: npm ci --prefix chat --ignore-scripts --no-audit
+      - name: Verify actual NiFi managed submission, retry, polling and replay
+        run: python3 dotnet/tests/nifi-managed-fixture.py
+
   specification:
     runs-on: ubuntu-24.04
     steps:

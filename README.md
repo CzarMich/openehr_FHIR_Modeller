@@ -60,6 +60,8 @@ Encrypted model-read caching and private task checkpoints also reduce repeated r
 
 ## Run clinical integrations
 
+**Already using NiFi or another orchestrator?** Use [managed delivery](docs/MANAGED_DELIVERY.md): submit source bytes to one reviewed channel, retain the receipt and poll for the destination outcome. This platform owns confirmed mapping, validation, patient dependencies and destination writes. NiFi owns acquisition and transport into this API. Configure access in the UI; the guide includes the HTTP contract and a stopped NiFi reference-flow installer.
+
 Use **Integration** to configure a reviewed database/API source, private files or Kafka topic, then have the agent draft rules from your plain-language constraints and supplied models. Suitable sample inputs support proposed test cases and expected outputs. A human reviews and confirms the proposal before assigning it to a channel. Choose strict FIFO, dependency-aware sequential execution or bounded concurrency, and set queue, managed-memory and retry limits. Durable input receipts, private snapshots, dependency holding and output checkpoints survive restarts and prevent completed inputs from being processed again on that channel.
 
 Deliver validated outputs to a separately authorised FHIR or openEHR HTTPS destination. FHIR uses conditional create. openEHR uses patient-EHR verification, parameterised AQL business-identity lookup, qualified stable-UUID creation and authorised version-conditional PUT. Unknown delivery outcomes require reconciliation rather than blind retry. Deterministic processing and exact-context mapping checkpoints avoid language-model calls per record.
